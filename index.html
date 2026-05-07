@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>H2S On Top Estimator</title>
+
+  <style>
+    *{
+      box-sizing:border-box;
+      font-family:Arial, Helvetica, sans-serif;
+    }
+
+    body{
+      background:#0f172a;
+      color:white;
+      margin:0;
+      padding:30px;
+    }
+
+    .container{
+      max-width:1000px;
+      margin:auto;
+      background:#1e293b;
+      border-radius:20px;
+      padding:30px;
+      box-shadow:0 0 20px rgba(0,0,0,0.4);
+    }
+
+    h1{
+      text-align:center;
+      margin-bottom:30px;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:20px;
+    }
+
+    .input-group{
+      display:flex;
+      flex-direction:column;
+    }
+
+    label{
+      margin-bottom:8px;
+      font-size:14px;
+      color:#cbd5e1;
+    }
+
+    input{
+      padding:12px;
+      border:none;
+      border-radius:10px;
+      font-size:15px;
+      background:#334155;
+      color:white;
+    }
+
+    input:focus{
+      outline:2px solid #38bdf8;
+    }
+
+    button{
+      width:100%;
+      margin-top:30px;
+      padding:15px;
+      border:none;
+      border-radius:12px;
+      background:#0ea5e9;
+      color:white;
+      font-size:18px;
+      cursor:pointer;
+      font-weight:bold;
+    }
+
+    button:hover{
+      background:#0284c7;
+    }
+
+    .result-box{
+      margin-top:30px;
+      background:#111827;
+      padding:25px;
+      border-radius:15px;
+    }
+
+    .ppm{
+      font-size:40px;
+      font-weight:bold;
+      margin-top:10px;
+    }
+
+    .safe{
+      color:#22c55e;
+    }
+
+    .danger{
+      color:#ef4444;
+    }
+
+    .warning-box{
+      margin-top:15px;
+      padding:15px;
+      border-radius:10px;
+      font-weight:bold;
+    }
+
+    .warning-safe{
+      background:rgba(34,197,94,0.15);
+      color:#22c55e;
+    }
+
+    .warning-danger{
+      background:rgba(239,68,68,0.15);
+      color:#ef4444;
+    }
+
+    .formula{
+      margin-top:20px;
+      background:#1e293b;
+      padding:20px;
+      border-radius:10px;
+      overflow:auto;
+      font-size:14px;
+      line-height:1.7;
+    }
+
+    @media(max-width:768px){
+      .grid{
+        grid-template-columns:1fr;
+      }
+    }
+
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <h1>H2S On Top Estimator</h1>
+
+  <div class="grid">
+
+    <div class="input-group">
+      <label>Lean Amine Flow (m3/hr)</label>
+      <input type="number" id="lean_amine_flow" value="65">
+    </div>
+
+    <div class="input-group">
+      <label>Gas Inlet Acid Gas (kgmole/h)</label>
+      <input type="number" id="gas_inlet_acid_gas" value="228.6">
+    </div>
+
+    <div class="input-group">
+      <label>Temp Inlet Acid Gas (°C)</label>
+      <input type="number" id="temp_inlet_acid_gas" value="36">
+    </div>
+
+    <div class="input-group">
+      <label>Press Inlet Gas (kPag)</label>
+      <input type="number" id="press_inlet_gas" value="68">
+    </div>
+
+    <div class="input-group">
+      <label>Differential Press Column (kPa)</label>
+      <input type="number" id="differential_press_column" value="10.77">
+    </div>
+
+    <div class="input-group">
+      <label>Press Top (kPa)</label>
+      <input type="number" id="press_top" value="45.36">
+    </div>
+
+    <div class="input-group">
+      <label>Temp Top (°C)</label>
+      <input type="number" id="temp_top" value="46.15">
+    </div>
+
+    <div class="input-group">
+      <label>Flow Rate Top/TOX (kgmole/h)</label>
+      <input type="number" id="flow_rate_top_tox" value="151.4">
+    </div>
+
+    <div class="input-group">
+      <label>Temp Rich Amine Bottom (°C)</label>
+      <input type="number" id="temp_rich_amine_bottom" value="60.28">
+    </div>
+
+    <div class="input-group">
+      <label>Amine Concentration (%WT)</label>
+      <input type="number" id="amine_concentration" value="40">
+    </div>
+
+    <div class="input-group">
+      <label>H2S Feed Concentration (%)</label>
+      <input type="number" id="h2s_feed_concentration" value="11.17">
+    </div>
+
+  </div>
+
+  <button onclick="calculateH2S()">
+    Calculate H2S
+  </button>
+
+  <div class="result-box">
+
+    <h2>Estimated H2S On Top</h2>
+
+    <div class="ppm" id="ppmResult">
+      0.0000 ppmv
+    </div>
+
+    <div id="warningBox" class="warning-box warning-safe">
+      SAFE CONDITION
+    </div>
+
+    <div class="formula" id="formulaBox">
+      Waiting calculation...
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+
+function calculateH2S(){
+
+    const base_h2s = 13.96;
+
+    const p = {
+        lean_amine_flow:
+            parseFloat(document.getElementById("lean_amine_flow").value),
+
+        gas_inlet_acid_gas:
+            parseFloat(document.getElementById("gas_inlet_acid_gas").value),
+
+        temp_inlet_acid_gas:
+            parseFloat(document.getElementById("temp_inlet_acid_gas").value),
+
+        press_inlet_gas:
+            parseFloat(document.getElementById("press_inlet_gas").value),
+
+        differential_press_column:
+            parseFloat(document.getElementById("differential_press_column").value),
+
+        press_top:
+            parseFloat(document.getElementById("press_top").value),
+
+        temp_top:
+            parseFloat(document.getElementById("temp_top").value),
+
+        flow_rate_top_tox:
+            parseFloat(document.getElementById("flow_rate_top_tox").value),
+
+        temp_rich_amine_bottom:
+            parseFloat(document.getElementById("temp_rich_amine_bottom").value),
+
+        amine_concentration:
+            parseFloat(document.getElementById("amine_concentration").value),
+
+        h2s_feed_concentration:
+            parseFloat(document.getElementById("h2s_feed_concentration").value)
+    };
+
+    // ====================================================
+    // SAME LOGIC AS PYTHON
+    // ====================================================
+
+    const circulation_ratio =
+        p.lean_amine_flow /
+        p.gas_inlet_acid_gas;
+
+    const pressure_factor =
+        Math.pow(
+            70 / Math.max(p.press_inlet_gas, 1),
+            0.35
+        );
+
+    const temperature_factor =
+        Math.exp(
+            (p.temp_top - 46) / 35
+        );
+
+    const amine_factor =
+        Math.pow(
+            40 / Math.max(p.amine_concentration, 1),
+            1.2
+        );
+
+    const feed_factor =
+        Math.pow(
+            p.h2s_feed_concentration / 10.92,
+            1.1
+        );
+
+    const flow_factor =
+        Math.pow(
+            0.29 / Math.max(circulation_ratio, 0.01),
+            1.4
+        );
+
+    const dp_factor =
+        1 + (
+            (p.differential_press_column - 10.7) * 0.015
+        );
+
+    let estimated_h2s =
+        base_h2s *
+        pressure_factor *
+        temperature_factor *
+        amine_factor *
+        feed_factor *
+        flow_factor *
+        dp_factor;
+
+    estimated_h2s = Math.max(0, estimated_h2s);
+
+    // ====================================================
+    // RESULT
+    // ====================================================
+
+    const ppmResult =
+        document.getElementById("ppmResult");
+
+    ppmResult.innerHTML =
+        estimated_h2s.toFixed(4) + " ppmv";
+
+    // ====================================================
+    // WARNING
+    // ====================================================
+
+    const warningBox =
+        document.getElementById("warningBox");
+
+    if(estimated_h2s > 100){
+
+        ppmResult.className = "ppm danger";
+
+        warningBox.className =
+            "warning-box warning-danger";
+
+        warningBox.innerHTML =
+            "⚠ WARNING: H2S exceeds 100 ppmv limit!";
+
+    }else{
+
+        ppmResult.className = "ppm safe";
+
+        warningBox.className =
+            "warning-box warning-safe";
+
+        warningBox.innerHTML =
+            "✅ SAFE CONDITION — H2S below 100 ppmv";
+    }
+
+    // ====================================================
+    // SHOW CALCULATION DETAIL
+    // ====================================================
+
+    document.getElementById("formulaBox").innerHTML = `
+      <b>Calculation Details</b><br><br>
+
+      Circulation Ratio = ${circulation_ratio.toFixed(6)}<br>
+      Pressure Factor = ${pressure_factor.toFixed(6)}<br>
+      Temperature Factor = ${temperature_factor.toFixed(6)}<br>
+      Amine Factor = ${amine_factor.toFixed(6)}<br>
+      Feed Factor = ${feed_factor.toFixed(6)}<br>
+      Flow Factor = ${flow_factor.toFixed(6)}<br>
+      DP Factor = ${dp_factor.toFixed(6)}<br><br>
+
+      <b>Final Formula:</b><br><br>
+
+      H2S =
+      ${base_h2s.toFixed(4)}
+      × ${pressure_factor.toFixed(4)}
+      × ${temperature_factor.toFixed(4)}
+      × ${amine_factor.toFixed(4)}
+      × ${feed_factor.toFixed(4)}
+      × ${flow_factor.toFixed(4)}
+      × ${dp_factor.toFixed(4)}
+      <br><br>
+
+      <b>Estimated H2S:</b>
+      ${estimated_h2s.toFixed(4)} ppmv
+    `;
+}
+
+calculateH2S();
+
+</script>
+
+</body>
+</html>
